@@ -1,0 +1,47 @@
+# Example llama-swap entry exposing both stock and direction-projected routes
+# from a single running vllm-nemochonk:ablate container (zero reload, zero duplication).
+#
+# Replace placeholders (<YOUR-GPU-UUID>, <SNAPSHOT_REV>, /path/to/...) with your local paths.
+# For Docker Desktop / multi-process launchers, wrap `docker run` in a small foreground
+# script or invoke docker directly without `-d` so llama-swap manages the lifecycle cleanly.
+
+models:
+  mistral-5-nano:
+    useModelName: "nemochonk-nano-95b"
+    checkEndpoint: /health
+    healthCheckTimeout: 300
+    cmdStop: "docker stop -t 10 vllm-mistral5-nano"
+    filters:
+      setParamsByID:
+        "mistral-5-nano-abliterated":
+          ablate: true
+    cmd: |
+      docker run --rm
+      --name vllm-mistral5-nano
+      --gpus all
+      --shm-size 32g
+      -e CUDA_DEVICE_ORDER=PCI_BUS_ID
+      -e CUDA_VISIBLE_DEVICES=GPU-<YOUR-GPU-UUID>
+      -e HF_HUB_OFFLINE=1
+      -e VLLM_ML5_GDP=mxfp8
+      -e VLLM_ML5_ABLATE=/models/abliteration_edit.safetensors
+      -v /path/to/hf-cache:/root/.cache/huggingface:ro
+      -v /path/to/abliteration_edit.safetensors:/models/abliteration_edit.safetensors:ro
+      -p 127.0.0.1:${PORT}:8000
+      vllm-nemochonk:ablate
+      /root/.cache/huggingface/hub/models--mistralai--NemoChonk-Nano-95B-A7B-Preview/snapshots/<SNAPSHOT_REV>
+      --served-model-name nemochonk-nano-95b
+      --tokenizer-mode mistral
+      --config-format mistral
+      --load-format mistral
+      --reasoning-parser mistral
+      --tool-call-parser mistral
+      --enable-auto-tool-choice
+      --enable-prefix-caching
+      --max-model-len 524288
+      --kv-cache-dtype bfloat16
+      --max-num-seqs 32
+      --gpu-memory-utilization 0.90
+      --moe-backend b12x
+      --compilation-config '{"max_prefill_cudagraph_capture_tokens":8192}'
+      --speculative-config '{"method":"mtp","num_speculative_tokens":2,"draft_lm_head_quantization":"nvfp4"}'
